@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import Badge from "./Badge";
 import { useInView } from "../hooks/useInView";
 import styles from "./BlogCard.module.css";
@@ -32,9 +33,22 @@ function Carousel({ images, title }) {
 }
 
 export default function BlogCard({ activity }) {
-  const { title, description, tags, date, emoji, accentColor, link, image, images, video } = activity;
+  const { title, description, tags, date, emoji, accentColor, link, donateLink, fullText, image, images, video } = activity;
   const [ref, inView] = useInView();
+  const [expanded, setExpanded] = useState(false);
   const allImages = images ?? (image ? [image] : null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e) => { if (e.key === "Escape") setExpanded(false); };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [expanded]);
 
   return (
     <article ref={ref} className={`${styles.card} reveal-scale ${inView ? "visible" : ""}`}>
@@ -57,16 +71,47 @@ export default function BlogCard({ activity }) {
         </div>
         <h3 className={styles.title}>{title}</h3>
         <p className={styles.description}>{description}</p>
+        {fullText && (
+          <button type="button" className={styles.readMore} onClick={() => setExpanded(true)} aria-haspopup="dialog">
+            Read more
+          </button>
+        )}
+        {fullText && expanded && createPortal(
+          <div className={styles.overlay} onClick={() => setExpanded(false)}>
+            <div className={styles.modal} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+              <button type="button" className={styles.close} onClick={() => setExpanded(false)} aria-label="Close">×</button>
+              <div className={styles.modalTop}>
+                <span className={styles.emoji}>{emoji}</span>
+                <time className={styles.date}>{date}</time>
+              </div>
+              <h3 className={styles.title}>{title}</h3>
+              <div className={styles.fullText}>
+                <p className={styles.description}>{description}</p>
+                {fullText.map((para, i) => (
+                  <p key={i} className={styles.description}>{para}</p>
+                ))}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
         <div className={styles.tags}>
           {tags.map((tag) => (
             <Badge key={tag}>{tag}</Badge>
           ))}
         </div>
-        {link && (
+        {(link || donateLink) && (
           <div className={styles.footer}>
-            <a href={/^https?:\/\//.test(link) ? link : `https://${link}`} target="_blank" rel="noopener noreferrer" className={styles.link}>
-              <ExternalIcon /> this is what I built
-            </a>
+            {link && (
+              <a href={/^https?:\/\//.test(link) ? link : `https://${link}`} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                <ExternalIcon /> this is what I built
+              </a>
+            )}
+            {donateLink && (
+              <a href={donateLink} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                <ExternalIcon /> donate to the cause
+              </a>
+            )}
           </div>
         )}
       </div>
